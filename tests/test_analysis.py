@@ -2,12 +2,28 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
+from fastapi.testclient import TestClient
 
+from backend.main import app
 from backend.models.schemas import FundamentalsData
 from backend.services.fundamental import build_fundamentals
 from backend.services.linkages import build_four_linkages
 from backend.services.sector import get_live_sector_growth
 from backend.services.verdict import generate_verdict
+
+
+class DeploymentRouteTests(unittest.TestCase):
+    def test_root_serves_frontend(self) -> None:
+        response = TestClient(app).get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("<title>Stock Fundamental Analyzer</title>", response.text)
+
+    def test_health_check(self) -> None:
+        response = TestClient(app).get("/health")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
 
 
 class FundamentalCalculationTests(unittest.TestCase):

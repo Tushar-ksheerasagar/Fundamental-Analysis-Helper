@@ -141,14 +141,21 @@ python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 
 | Resource | URL |
 |----------|-----|
-| 🟢 API | `http://localhost:8000` |
+| 🟢 App | `http://localhost:8000` |
+| 🩺 Health check | `http://localhost:8000/health` |
 | 📄 Swagger UI | `http://localhost:8000/docs` |
 
-### Step 4 — Open the frontend
+The frontend is served by FastAPI at `/`; it uses the same origin for API requests.
 
-Open `frontend/index.html` directly in a browser. It connects to the API at `http://localhost:8000` by default.
+### Deploy to Render
 
-**Try searching for:** `Reliance` · `Tata Motors` · `Infosys` · `Apple` · `AAPL` · `TSLA`
+The repository includes `render.yaml`; the simplest setup is to create a Render Blueprint from this repository and review the service settings before applying. If configuring a Web Service manually, use the project root as its root directory and set:
+
+- **Build command:** `pip install -r backend/requirements.txt`
+- **Start command:** `python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
+- **Health check path:** `/health`
+
+The root `.python-version` file pins Python 3.12 for the deployed dependencies. No environment variables are required. The same service hosts the frontend and API, so no separate frontend URL or CORS configuration is needed.
 
 ### Run the tests
 
@@ -232,7 +239,7 @@ GET /api/sector/Consumer
 | 🎲 | **Heuristic scoring** | Thresholds are uncalibrated heuristics. ROIC uses an illustrative reference, not company-specific WACC. |
 | 💹 | **Valuation limits** | P/E and EV/EBITDA flags are simple screens, not peer/history comparisons or fair-value estimates. |
 | 🧪 | **No backtest** | The scoring model has not been validated against point-in-time historical fundamentals or future returns. |
-| 🖥 | **Local dev only** | The frontend is hard-coded to `http://localhost:8000` and is not production-ready. |
+| 🖥 | **Hosting** | The frontend is served by the FastAPI app; it must be deployed with the backend. |
 | 📌 | **Static peer basket** | Sector peers are configured lists, exclude the analyzed ticker, and may not represent niche industries. |
 
 ---

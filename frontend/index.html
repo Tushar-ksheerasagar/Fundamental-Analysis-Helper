@@ -25,7 +25,7 @@
     <div id="loading">Fetching fundamentals...</div><div id="error" class="error"></div><section id="results"></section>
   </main>
   <script>
-    const API = "http://localhost:8000";
+    const API = window.location.protocol === "file:" ? "http://localhost:8000" : window.location.origin;
     const $ = id => document.getElementById(id);
     const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const number = (value, suffix = "") => value == null ? "N/A" : `${Number(value).toLocaleString("en-IN",{maximumFractionDigits:2})}${suffix}`;

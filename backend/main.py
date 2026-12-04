@@ -1,5 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from .routers import sector, stock
 
@@ -9,18 +11,17 @@ app = FastAPI(
     version="1.0.0",
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 app.include_router(stock.router)
 app.include_router(sector.router)
 
+FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+
 
 @app.get("/")
-def root() -> dict[str, str]:
-    return {"status": "running", "docs": "/docs"}
+def root() -> FileResponse:
+    return FileResponse(FRONTEND_INDEX)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
