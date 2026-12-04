@@ -36,16 +36,27 @@
       $("suggestions").innerHTML = items.map(item => `<button type="button" class="suggestion" data-symbol="${esc(item.symbol)}"><b>${esc(item.name)}</b><small>${esc(item.symbol)}${item.exchange ? ` · ${esc(item.exchange)}` : ""}</small></button>`).join("");
       $("suggestions").hidden = items.length === 0;
     }
+    function showSuggestionError(message){
+      $("suggestions").textContent = message;
+      $("suggestions").hidden = false;
+    }
     async function updateSuggestions(){
       const query = $("ticker").value.trim();
       if (query.length < 2) { showSuggestions([]); return; }
       const request = ++suggestionRequest;
       try {
         const response = await fetch(`${API}/api/search?query=${encodeURIComponent(query)}`);
-        if (!response.ok || request !== suggestionRequest) return;
+        if (request !== suggestionRequest) return;
+        if (!response.ok) {
+          const body = await response.json();
+          throw new Error(body.detail || `Search failed (${response.status})`);
+        }
         showSuggestions(await response.json());
-      } catch (_) {
-        if (request === suggestionRequest) showSuggestions([]);
+      } catch (error) {
+        if (request === suggestionRequest) {
+          const message = error instanceof Error ? error.message : "Search request failed";
+          showSuggestionError(`Suggestions unavailable: ${message}`);
+        }
       }
     }
     function metric(label,value){return `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`}

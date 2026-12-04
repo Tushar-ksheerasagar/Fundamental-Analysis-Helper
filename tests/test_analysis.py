@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.models.schemas import FundamentalsData
+from backend.services.fetcher import search_ticker_suggestions
 from backend.services.fundamental import build_fundamentals
 from backend.services.linkages import build_four_linkages
 from backend.services.sector import get_live_sector_growth
@@ -24,6 +25,39 @@ class DeploymentRouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
+
+
+class TickerSearchTests(unittest.TestCase):
+    @patch("backend.services.fetcher.yf.Search")
+    def test_suggestions_include_equities_only(self, search) -> None:
+        search.return_value.quotes = [
+            {
+                "symbol": "TCS.NS",
+                "longname": "Tata Consultancy Services Limited",
+                "exchange": "NSI",
+                "quoteType": "EQUITY",
+            },
+            {
+                "symbol": "TCS",
+                "shortname": "TCS ETF",
+                "exchange": "NMS",
+                "quoteType": "ETF",
+            },
+        ]
+
+        result = search_ticker_suggestions("tcs")
+
+        search.assert_called_once_with("tcs", max_results=8)
+        self.assertEqual(
+            result,
+            [
+                {
+                    "symbol": "TCS.NS",
+                    "name": "Tata Consultancy Services Limited",
+                    "exchange": "NSI",
+                }
+            ],
+        )
 
 
 class FundamentalCalculationTests(unittest.TestCase):
