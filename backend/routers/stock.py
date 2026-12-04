@@ -38,7 +38,7 @@ async def analyze_stock(ticker: str) -> StockAnalysisResponse:
     profile = build_profile(info, normalized)
     fundamentals = build_fundamentals(raw)
     sector_growth = get_live_sector_growth(profile.sector, normalized)
-    linkages = build_four_linkages(fundamentals, sector_growth)
+    linkages = build_four_linkages(fundamentals, sector_growth, profile.sector)
     verdict = generate_verdict(fundamentals, linkages)
 
     return StockAnalysisResponse(

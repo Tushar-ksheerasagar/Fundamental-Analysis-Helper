@@ -12,5 +12,9 @@ async def get_sector(sector: str) -> dict[str, object]:
     return {
         "sector": normalized,
         "estimated_growth": growth,
-        "source": "Median current revenue growth of yfinance peer companies",
+        "source": (
+            "Median current revenue growth of configured yfinance peers"
+            if growth is not None
+            else "Unavailable: insufficient configured peer data; no fallback estimate applied"
+        ),
     }

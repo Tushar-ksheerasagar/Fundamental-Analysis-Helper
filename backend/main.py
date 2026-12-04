@@ -5,7 +5,7 @@ from .routers import sector, stock
 
 app = FastAPI(
     title="Stock Fundamental Analyzer",
-    description="4 Linkages Framework analysis via yfinance",
+    description="Fundamental quality screening with the 4 Linkages Framework and additional signals",
     version="1.0.0",
 )
 

@@ -1,10 +1,9 @@
+import math
 import statistics
 from typing import Optional
 
 import yfinance as yf
 
-
-DEFAULT_SECTOR_GROWTH = 0.10
 
 SECTOR_PEERS = {
     "Technology": {
@@ -49,25 +48,31 @@ def _market_for_ticker(ticker: str) -> str:
 def _peer_revenue_growth(symbol: str) -> Optional[float]:
     try:
         value = yf.Ticker(symbol).info.get("revenueGrowth")
-        return float(value) if value is not None else None
+        growth = float(value) if value is not None else None
+        return growth if growth is not None and math.isfinite(growth) else None
     except (TypeError, ValueError, AttributeError):
         return None
 
 
 def get_live_sector_growth(
-    sector: str, ticker: str, fallback: float = DEFAULT_SECTOR_GROWTH
-) -> float:
+    sector: str, ticker: str
+) -> Optional[float]:
     """Estimate sector growth from current yfinance peer revenue growth values."""
     peers_by_market = SECTOR_PEERS.get(sector)
     if not peers_by_market:
-        return fallback
+        return None
 
-    peer_symbols = peers_by_market[_market_for_ticker(ticker)]
+    normalized_ticker = ticker.upper()
+    peer_symbols = tuple(
+        symbol
+        for symbol in peers_by_market[_market_for_ticker(ticker)]
+        if symbol.upper() != normalized_ticker
+    )
     growth_values = [
         growth
         for symbol in peer_symbols
         if (growth := _peer_revenue_growth(symbol)) is not None
     ]
     if len(growth_values) < 2:
-        return fallback
+        return None
     return statistics.median(growth_values)

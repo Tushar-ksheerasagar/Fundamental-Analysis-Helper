@@ -1,63 +1,145 @@
 from ..models.schemas import BuyVerdict, FundamentalsData, FourLinkagesAnalysis
 
 
+def _valuation_signal(fundamentals: FundamentalsData) -> str:
+    multiples = [
+        value
+        for value in (fundamentals.pe_ratio, fundamentals.ev_ebitda)
+        if value is not None and value > 0
+    ]
+    if not multiples:
+        return "UNAVAILABLE"
+    if (
+        fundamentals.pe_ratio is not None
+        and fundamentals.pe_ratio > 35
+    ) or (
+        fundamentals.ev_ebitda is not None
+        and fundamentals.ev_ebitda > 25
+    ):
+        return "STRETCHED"
+    return "NO_EXTREME_MULTIPLE_FLAG"
+
+
 def generate_verdict(
     fundamentals: FundamentalsData, linkages: FourLinkagesAnalysis
 ) -> BuyVerdict:
     score = linkages.overall_score
+    valuation_signal = _valuation_signal(fundamentals)
     risks: list[str] = []
     conditions: list[str] = []
 
-    if fundamentals.pe_ratio is not None and fundamentals.pe_ratio > 50:
-        risks.append(f"Expensive valuation: P/E of {fundamentals.pe_ratio:.1f}x")
-    if fundamentals.debt_to_equity is not None and fundamentals.debt_to_equity > 1:
-        risks.append(f"Elevated debt: D/E ratio of {fundamentals.debt_to_equity:.2f}x")
-    if linkages.linkage_3.status == "FAIL":
-        risks.append("Poor earnings quality: profits are not converting to cash")
-    if linkages.linkage_4.status == "FAIL":
-        risks.append("Capital intensive: almost no free cash remains after CapEx")
-    if fundamentals.net_margin is not None and fundamentals.net_margin < 0.05:
-        risks.append(f"Thin net margin: {fundamentals.net_margin * 100:.1f}%")
+    if valuation_signal == "STRETCHED":
+        risks.append(
+            "A simple P/E or EV/EBITDA screen is elevated; this is not a peer- or history-adjusted valuation."
+        )
+    if (
+        fundamentals.net_debt_to_ebitda is not None
+        and fundamentals.net_debt_to_ebitda > 4
+    ):
+        risks.append(
+            f"High net debt relative to EBITDA ({fundamentals.net_debt_to_ebitda:.2f}x)."
+        )
+    if fundamentals.interest_coverage is not None and fundamentals.interest_coverage < 2:
+        risks.append(
+            f"Low interest coverage ({fundamentals.interest_coverage:.2f}x)."
+        )
+    if fundamentals.pat is not None and fundamentals.pat <= 0:
+        risks.append("The latest reported annual net income is non-positive.")
+    if fundamentals.diluted_share_growth is not None and fundamentals.diluted_share_growth > 0.03:
+        risks.append(
+            f"Diluted share count increased {fundamentals.diluted_share_growth * 100:.1f}% year over year."
+        )
+    if (
+        fundamentals.operating_margin_change is not None
+        and fundamentals.operating_margin_change < -0.02
+    ):
+        risks.append("Operating margin contracted by more than two percentage points.")
+    if linkages.data_coverage_pct < 100:
+        risks.append(
+            f"Only {linkages.data_coverage_pct}% of the framework's signals had enough data to score."
+        )
 
     if score < 55:
-        conditions.append("Wait for two consecutive quarters of CFO above PAT before entering")
-    if fundamentals.pe_ratio is not None and fundamentals.pe_ratio > 35:
-        conditions.append("Buy only on a significant correction from recent highs")
-    if linkages.linkage_1.status in ("FAIL", "WARN"):
-        conditions.append("Confirm market share stabilization before investing")
-    if linkages.linkage_2.status in ("FAIL", "WARN"):
-        conditions.append("Look for margin recovery before committing capital")
+        conditions.append("Review the failing signals and confirm whether they persist across several reporting periods.")
+    if valuation_signal == "STRETCHED":
+        conditions.append(
+            "Compare valuation with relevant peers, the company's own history, and normalized cash flows."
+        )
+    if linkages.data_coverage_pct < 70:
+        conditions.append(
+            "Verify missing or inconsistent figures in company filings before relying on this screen."
+        )
     if not conditions:
-        conditions = [
-            "Current fundamentals support entering near the current market price",
-            "Use a staggered entry rather than investing the full allocation at once",
-        ]
+        conditions.append(
+            "Review the full analysis and independent filings; this rules-based screen does not estimate fair value."
+        )
 
-    if score >= 75:
-        verdict, confidence, entry, timeframe = (
-            "BUY", "HIGH", "Current prices acceptable for long-term allocation.", "Long-term (3Y+)"
-        )
-    elif score >= 60:
-        verdict, confidence, entry, timeframe = (
-            "ACCUMULATE", "MEDIUM", "Buy on dips for better risk-reward.", "Medium-term (1-2Y)"
-        )
-    elif score >= 45:
-        verdict, confidence, entry, timeframe = (
-            "HOLD", "LOW", "Do not add at current levels; monitor weak linkages.", "Watch for 2 quarters"
-        )
-    elif score >= 30:
-        verdict, confidence, entry, timeframe = (
-            "WATCH", "LOW", "Track the stock but do not invest yet.", "Watch - no entry yet"
-        )
+    if linkages.data_coverage_pct < 50:
+        verdict = "INSUFFICIENT_DATA"
+        confidence = "LOW"
+        entry = "No conclusion: fewer than half of the framework's signals were available."
+        timeframe = "Reassess when comparable financial data is available"
     else:
-        verdict, confidence, entry, timeframe = (
-            "AVOID", "HIGH", "Avoid; multiple red flags indicate significant capital risk.", "Revisit after 4 quarters"
-        )
+        if score >= 75:
+            verdict, entry, timeframe = (
+                "BUY",
+                "Quality signals are strong; assess valuation separately.",
+                "Long-term research horizon",
+            )
+        elif score >= 60:
+            verdict, entry, timeframe = (
+                "ACCUMULATE",
+                "Quality signals are mixed-to-positive; review valuation and risks.",
+                "Medium-term research horizon",
+            )
+        elif score >= 45:
+            verdict, entry, timeframe = (
+                "HOLD",
+                "Monitor the weaker signals and their next reported periods.",
+                "Review after upcoming reports",
+            )
+        elif score >= 30:
+            verdict, entry, timeframe = (
+                "WATCH",
+                "Several quality signals need improvement or verification.",
+                "No conclusion until signals improve",
+            )
+        else:
+            verdict, entry, timeframe = (
+                "AVOID",
+                "Multiple quality signals are weak; investigate the underlying causes.",
+                "Reassess after material changes",
+            )
+
+        if valuation_signal == "STRETCHED" and verdict in ("BUY", "ACCUMULATE"):
+            verdict = "HOLD"
+            entry = "Quality may be strong, but the simple valuation screen is elevated."
+        if (
+            (
+                fundamentals.net_debt_to_ebitda is not None
+                and fundamentals.net_debt_to_ebitda > 4
+            )
+            or (
+                fundamentals.interest_coverage is not None
+                and fundamentals.interest_coverage < 2
+            )
+        ) and verdict in ("BUY", "ACCUMULATE"):
+            verdict = "WATCH"
+            entry = "Elevated debt risk needs review before drawing a positive conclusion."
+
+        if linkages.data_coverage_pct < 60:
+            confidence = "LOW"
+        elif linkages.data_coverage_pct < 80:
+            confidence = "MEDIUM"
+        else:
+            confidence = "HIGH"
 
     return BuyVerdict(
         verdict=verdict,
         confidence=confidence,
         score=score,
+        valuation_signal=valuation_signal,
+        data_coverage_pct=linkages.data_coverage_pct,
         buy_conditions=conditions,
         risk_factors=risks,
         suggested_entry=entry,

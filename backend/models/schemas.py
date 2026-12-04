@@ -1,6 +1,6 @@
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CompanyProfile(BaseModel):
@@ -17,6 +17,7 @@ class CompanyProfile(BaseModel):
 
 
 class FundamentalsData(BaseModel):
+    financial_period: Optional[str] = None
     pe_ratio: Optional[float] = None
     pb_ratio: Optional[float] = None
     ps_ratio: Optional[float] = None
@@ -40,12 +41,18 @@ class FundamentalsData(BaseModel):
     pat: Optional[float] = None
     revenue_ttm: Optional[float] = None
     earnings_ttm: Optional[float] = None
+    roic: Optional[float] = None
+    incremental_roic: Optional[float] = None
+    net_debt_to_ebitda: Optional[float] = None
+    operating_margin_change: Optional[float] = None
+    diluted_share_growth: Optional[float] = None
+    working_capital_intensity_change: Optional[float] = None
 
 
 class LinkageResult(BaseModel):
     name: str
     status: str
-    score: int
+    score: Optional[int] = None
     metric_a_label: str
     metric_a_value: Optional[float] = None
     metric_b_label: str
@@ -60,6 +67,8 @@ class FourLinkagesAnalysis(BaseModel):
     linkage_2: LinkageResult
     linkage_3: LinkageResult
     linkage_4: LinkageResult
+    additional_linkages: list[LinkageResult] = Field(default_factory=list)
+    data_coverage_pct: int
     summary: str
 
 
@@ -67,6 +76,8 @@ class BuyVerdict(BaseModel):
     verdict: str
     confidence: str
     score: int
+    valuation_signal: str
+    data_coverage_pct: int
     buy_conditions: list[str]
     risk_factors: list[str]
     suggested_entry: str

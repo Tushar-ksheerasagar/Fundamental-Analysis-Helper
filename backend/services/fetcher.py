@@ -1,3 +1,4 @@
+import math
 from typing import Any, Optional
 
 import yfinance as yf
@@ -92,4 +93,4 @@ def safe_get(info: dict[str, Any], key: str) -> Optional[float]:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    return number if number != float("inf") and number != float("-inf") else None
+    return number if math.isfinite(number) else None
