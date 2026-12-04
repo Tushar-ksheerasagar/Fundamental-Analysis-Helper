@@ -175,7 +175,7 @@ python -m unittest discover -s tests -v
 
 ### `GET /`
 
-Returns API status and version.
+Serves the frontend application. Use `/health` to check API service status.
 
 ---
 
